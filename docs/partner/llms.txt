@@ -1,0 +1,43 @@
+# Platform developer documentation
+
+Integration reference for an app using its own key. Keys are issued by us after review.
+
+Two things you need before anything works: a **registration**, because without it you have no keys and no call here can be made (see [App keys](app-keys.md)); and, to let a user connect their Google account, a **public `https://` return address** in your app that is registered with us, because the user is sent back to it ([ConnectionFinder](connect.md)). A local address does not work for connecting.
+
+## What an app does, in order
+
+1. Get registered: [App keys](app-keys.md).
+2. Your server signs its user in and gets a person token: [Your users' platform IDs](sign-in.md).
+3. Send one thing the user did: [Event Hub](hub.md).
+3b. Receive your own events at your server, signed: [Events](events.md).
+4. Read it back from the graph: [Graph reads](reads.md), "Read what the user did".
+5. Let the user connect their Google account: [ConnectionFinder](connect.md).
+6. Show the user who they know, and why: [Graph reads](reads.md), "Who the user knows".
+7. Let the user disconnect: [ConnectionFinder](connect.md), "Disconnect".
+8. Let the user link a card: [Link a card](cards.md). **Not open yet.**
+
+There are two doors into the platform, and only two: the hub, where your app sends what its users did ([Event Hub](hub.md)), and the SDK (a set of services, not a package to install), through which it signs users in, connects accounts, reads the graph and links a card ([Components](components.md)). Both are plain HTTP calls made by your server. There is nothing to install.
+
+## What works today
+
+Two ways in, and only two: the hub (your app sends what its users did) and the SDK services (sign users in, connect a Google account, read the graph; not a package to install).
+
+- **Open:** your server signs its user in (a platform ID and a person token come back); send an act; read it back from the graph; connect a user's Google account and disconnect it; read who the user knows.
+- **Connecting takes time, and that is not a failure:** your first contacts appear within a minute or so; connections read from mail start showing within an hour, sometimes up to half a day; the full mailbox takes from a few hours to several days. Details: [ConnectionFinder](connect.md).
+- **Not open yet:** card linking (Plaid), the consent screen and the brands read. See [Coming](coming.md).
+
+## Pages
+
+- [App keys](app-keys.md): registration, keys and token signing.
+- [Your users' platform IDs](sign-in.md): sign a user in.
+- [Event Hub](hub.md): send acts.
+- [Events](events.md): what you may send, subscribe, receive the signed webhook, replay.
+- [Edge types and roles](roles.md): every registered role, generated from the platform's registry.
+- [ConnectionFinder](connect.md): connect, check and disconnect a user's Google account.
+- [Graph reads](reads.md): read what the user did and who the user knows.
+- [Link a card](cards.md): send the user to link a card (not open yet).
+- [Data rules](data.md): what may be done with a user's data.
+- [Coming](coming.md): not yet open (the consent screen, the brands read).
+- [Components](components.md): generated package index.
+- API descriptions (OpenAPI 3.1), for generating a client: [Event Hub](openapi-hub.json), [ConnectionFinder](openapi-connect.json), [Graph reads](openapi-graph.json), [Sign-in](openapi-sign-in.json).
+- Every call in one table: [Operations](operations.md). Every API description as one OpenAPI 3.1 document: [openapi.json](openapi.json). Every page above in one file, for one fetch: [llms-full.md](llms-full.md).

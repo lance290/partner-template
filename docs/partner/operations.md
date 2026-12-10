@@ -24,6 +24,7 @@ Generated from the API descriptions in this folder (`openapi.json` holds them as
 | Graph reads | GET | `/v1/app-people/me` | Reads this person's handle in your app: the opaque id your app uses for them in people lists. | open |
 | Graph reads | POST | `/v1/search/mine` | Searches what this person did in your app and answers only their own items. | open |
 | Graph reads | POST | `/v1/people/connected` | Asks how this person is connected to someone you name. Each answer is an opaque handle for your app only, never a platform id, anchor, name or email. It answers only from what people have chosen to share with your app, so the list can be empty. | not-yet-open |
+| Graph reads | POST | `/v1/search/vector` | Searches the public graph for what your words mean and what they name, and answers the matches. Your app token alone is enough: no person is needed, and the answer holds public records only. | open |
 | Sign-in | POST | `/v1/outside/vouch` | Your server vouches for a user it signed in | open |
 | Sign-in | GET | `/v1/outside/sign-in` | Hosted sign-in page; send the user's browser here | open |
 | Sign-in | POST | `/v1/outside/token` | Exchange the sign-in code, from your server | open |

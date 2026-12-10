@@ -37,6 +37,7 @@ Two ways in, and only two: the hub (your app sends what its users did) and the S
 - [Edge types and roles](roles.md): every registered role, generated from the platform's registry.
 - [ConnectionFinder](connect.md): connect, check and disconnect a user's Google account.
 - [Graph reads](reads.md): read what the user did and who the user knows.
+- [Search](search.md): search the public graph with your app key alone.
 - [Link a card](cards.md): send the user to link a card (not open yet).
 - [Data rules](data.md): what may be done with a user's data.
 - [Coming](coming.md): not yet open (the consent screen, the brands read).

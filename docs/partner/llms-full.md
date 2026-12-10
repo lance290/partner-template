@@ -37,6 +37,7 @@ Two ways in, and only two: the hub (your app sends what its users did) and the S
 - [Edge types and roles](roles.md): every registered role, generated from the platform's registry.
 - [ConnectionFinder](connect.md): connect, check and disconnect a user's Google account.
 - [Graph reads](reads.md): read what the user did and who the user knows.
+- [Search](search.md): search the public graph with your app key alone.
 - [Link a card](cards.md): send the user to link a card (not open yet).
 - [Data rules](data.md): what may be done with a user's data.
 - [Coming](coming.md): not yet open (the consent screen, the brands read).
@@ -44,6 +45,113 @@ Two ways in, and only two: the hub (your app sends what its users did) and the S
 - API descriptions (OpenAPI 3.1), for generating a client: [Event Hub](openapi-hub.json), [ConnectionFinder](openapi-connect.json), [Graph reads](openapi-graph.json), [Sign-in](openapi-sign-in.json).
 - Every call in one table: [Operations](operations.md). Every API description as one OpenAPI 3.1 document: [openapi.json](openapi.json). Every page above in one file, for one fetch: [llms-full.md](llms-full.md).
 
+
+=====  sign-in.md  =====
+
+# Your users' platform IDs
+
+## Sign-in: bring your own, or use ours
+
+- **Bring your own** (Stytch, Clerk, Auth0, Google, or your own): after your sign-in, your server makes one call. We never ask for your users' passwords.
+- **No sign-in of your own? Use ours:** we email your user a code.
+
+## Bring your own: one call
+
+Once, in your project (Node 20.6 or later). `APP_ID` and `APP_PRIVATE_KEY` come from [registering your app](app-keys.md); calls answer `401` until we tell you your key is switched on.
+
+```sh
+curl -O https://raw.githubusercontent.com/lance290/partner-template/main/network.mjs
+```
+
+Put `APP_ID` and `APP_PRIVATE_KEY` in your `.env`. `network.mjs` signs the app token for you. Then, in a route where your user is signed in, take the snippet for your provider. `network.signIn` makes the call, `POST /v1/outside/vouch`, and returns the person.
+
+### Stytch
+
+```js
+import { createOutsideApp } from './network.mjs';
+const network = createOutsideApp({ appId: process.env.APP_ID, privateKey: process.env.APP_PRIVATE_KEY });
+
+// In your route. `stytch` is the Stytch client you already have.
+const { session } = await stytch.sessions.authenticate({ session_token: req.cookies.stytch_session });
+const person = await network.signIn(session.user_id);
+```
+
+### Clerk
+
+```js
+import { createOutsideApp } from './network.mjs';
+import { getAuth } from '@clerk/express';
+const network = createOutsideApp({ appId: process.env.APP_ID, privateKey: process.env.APP_PRIVATE_KEY });
+
+// In your route, behind the clerkMiddleware() you already use.
+const { userId } = getAuth(req);
+if (!userId) return res.sendStatus(401);
+const person = await network.signIn(userId);
+```
+
+### Auth0
+
+```js
+import { createOutsideApp } from './network.mjs';
+const network = createOutsideApp({ appId: process.env.APP_ID, privateKey: process.env.APP_PRIVATE_KEY });
+
+// In your route, behind express-openid-connect's requiresAuth().
+const person = await network.signIn(req.oidc.user.sub);
+```
+
+### Google
+
+```js
+import { createOutsideApp } from './network.mjs';
+const network = createOutsideApp({ appId: process.env.APP_ID, privateKey: process.env.APP_PRIVATE_KEY });
+
+// In your route. `google` is your google-auth-library OAuth2Client and `googleClientId` its client id.
+const ticket = await google.verifyIdToken({ idToken: req.body.credential, audience: googleClientId });
+const person = await network.signIn(ticket.getPayload().sub);
+```
+
+### Anything else
+
+Check your own session, then `await network.signIn(yourUserId)`.
+
+## Use ours: the hosted sign-in page
+
+Send the user to `GET /v1/outside/sign-in` and exchange the code they come back with: the steps are under [Hosted sign-in page](sign-in.md). The "Sign in" button on the [hosted example](https://outside-template-production.up.railway.app) does exactly this.
+
+## Your server signs the user in (open)
+
+Your app signs the user in however it already does, then your server tells us who they are. We return that user's platform ID and a person token.
+
+`POST /v1/outside/vouch` on the sign-in base address, with `Authorization: Bearer <app token>` (audience `platform`, see [App keys](app-keys.md)) and `Content-Type: application/json`:
+
+```json
+{ "user_id": "your-own-stable-id-for-this-user" }
+```
+
+- `user_id`: 1 to 256 characters. The same value always gives the same platform user in your app, compared exactly. Use an opaque ID that you generate and never reuse, not an email address or a name.
+- You are stating that this person signed in to your app. Call it only after you have checked that.
+- Only people sign in this way, not organizations or venues. `actor_kind` may be left out; any value other than `person` is refused.
+
+`200` returns:
+
+```json
+{ "person_token": "…", "expires_at": "…", "global_user_id": "…", "actor_anchor_id": "…" }
+```
+
+- `global_user_id`: this user's platform ID in your app. Another app gets a different ID.
+- `actor_anchor_id`: this user's actor anchor ID. Use it as `from_id` when you [send an act](hub.md).
+- `person_token`: send it as `x-platform-person` on every call made for this user. It is an ES256 JWT with claims `app_id`, `global_user_id` and `actor_kind` (`person`), valid for one hour. Treat it as opaque: you only send it back, and you do not have to verify it. If you want to, its public key is at `GET /v1/outside/keys`.
+- `expires_at`: when `person_token` expires. Then call vouch again with the same `user_id`.
+
+Refusals, as `{"error":{"code":"…","message":"…"}}`: `401` your app token was not accepted (or your app is not registered for sign-in); `400` the body is not valid; `429` more than 60 calls a minute for your app, or 120 from one address; `409` or `503` sign-in is not available right now, try later.
+
+## Hosted sign-in page
+
+For apps that want us to sign the user in with a code sent to their email, so your app never handles a password or the code.
+
+1. Send the user's browser to `GET /v1/outside/sign-in` on the sign-in base address, with `app_id`, `return_to` (a registered address) and `state` (your own value, 1–512 characters).
+2. The browser returns to `return_to` with `code` and `state` added. Check that `state` is the one you sent.
+3. Within 120 seconds your server calls `POST /v1/outside/token` with your app token and body `{"code":"…"}`. A code works once. `200` returns the same four fields as vouch (`person_token`, `expires_at`, `global_user_id`, `actor_anchor_id`).
 
 =====  app-keys.md  =====
 
@@ -198,113 +306,6 @@ Bodies are JSON with `error`, a message string. `code` is there only where the t
 | 500 | left out | Our fault: `{"error":"Internal server error"}`. Wait before trying again |
 
 After a `500`: status is safe to repeat. A repeated start is safe too and gives a new link. After a `500` on revoke, read status before anything else. If it says `revoked`, the connection has ended for your app, but the call did not finish, and revoking again answers `404`: tell us. If it still says `connected`, try again.
-
-=====  sign-in.md  =====
-
-# Your users' platform IDs
-
-## Sign-in: bring your own, or use ours
-
-- **Bring your own** (Stytch, Clerk, Auth0, Google, or your own): after your sign-in, your server makes one call. We never ask for your users' passwords.
-- **No sign-in of your own? Use ours:** we email your user a code.
-
-## Bring your own: one call
-
-Once, in your project (Node 20.6 or later). `APP_ID` and `APP_PRIVATE_KEY` come from [registering your app](app-keys.md); calls answer `401` until we tell you your key is switched on.
-
-```sh
-curl -O https://raw.githubusercontent.com/lance290/partner-template/main/network.mjs
-```
-
-Put `APP_ID` and `APP_PRIVATE_KEY` in your `.env`. `network.mjs` signs the app token for you. Then, in a route where your user is signed in, take the snippet for your provider. `network.signIn` makes the call, `POST /v1/outside/vouch`, and returns the person.
-
-### Stytch
-
-```js
-import { createOutsideApp } from './network.mjs';
-const network = createOutsideApp({ appId: process.env.APP_ID, privateKey: process.env.APP_PRIVATE_KEY });
-
-// In your route. `stytch` is the Stytch client you already have.
-const { session } = await stytch.sessions.authenticate({ session_token: req.cookies.stytch_session });
-const person = await network.signIn(session.user_id);
-```
-
-### Clerk
-
-```js
-import { createOutsideApp } from './network.mjs';
-import { getAuth } from '@clerk/express';
-const network = createOutsideApp({ appId: process.env.APP_ID, privateKey: process.env.APP_PRIVATE_KEY });
-
-// In your route, behind the clerkMiddleware() you already use.
-const { userId } = getAuth(req);
-if (!userId) return res.sendStatus(401);
-const person = await network.signIn(userId);
-```
-
-### Auth0
-
-```js
-import { createOutsideApp } from './network.mjs';
-const network = createOutsideApp({ appId: process.env.APP_ID, privateKey: process.env.APP_PRIVATE_KEY });
-
-// In your route, behind express-openid-connect's requiresAuth().
-const person = await network.signIn(req.oidc.user.sub);
-```
-
-### Google
-
-```js
-import { createOutsideApp } from './network.mjs';
-const network = createOutsideApp({ appId: process.env.APP_ID, privateKey: process.env.APP_PRIVATE_KEY });
-
-// In your route. `google` is your google-auth-library OAuth2Client and `googleClientId` its client id.
-const ticket = await google.verifyIdToken({ idToken: req.body.credential, audience: googleClientId });
-const person = await network.signIn(ticket.getPayload().sub);
-```
-
-### Anything else
-
-Check your own session, then `await network.signIn(yourUserId)`.
-
-## Use ours: the hosted sign-in page
-
-Send the user to `GET /v1/outside/sign-in` and exchange the code they come back with: the steps are under [Hosted sign-in page](sign-in.md). The "Sign in" button on the [hosted example](https://outside-template-production.up.railway.app) does exactly this.
-
-## Your server signs the user in (open)
-
-Your app signs the user in however it already does, then your server tells us who they are. We return that user's platform ID and a person token.
-
-`POST /v1/outside/vouch` on the sign-in base address, with `Authorization: Bearer <app token>` (audience `platform`, see [App keys](app-keys.md)) and `Content-Type: application/json`:
-
-```json
-{ "user_id": "your-own-stable-id-for-this-user" }
-```
-
-- `user_id`: 1 to 256 characters. The same value always gives the same platform user in your app, compared exactly. Use an opaque ID that you generate and never reuse, not an email address or a name.
-- You are stating that this person signed in to your app. Call it only after you have checked that.
-- Only people sign in this way, not organizations or venues. `actor_kind` may be left out; any value other than `person` is refused.
-
-`200` returns:
-
-```json
-{ "person_token": "…", "expires_at": "…", "global_user_id": "…", "actor_anchor_id": "…" }
-```
-
-- `global_user_id`: this user's platform ID in your app. Another app gets a different ID.
-- `actor_anchor_id`: this user's actor anchor ID. Use it as `from_id` when you [send an act](hub.md).
-- `person_token`: send it as `x-platform-person` on every call made for this user. It is an ES256 JWT with claims `app_id`, `global_user_id` and `actor_kind` (`person`), valid for one hour. Treat it as opaque: you only send it back, and you do not have to verify it. If you want to, its public key is at `GET /v1/outside/keys`.
-- `expires_at`: when `person_token` expires. Then call vouch again with the same `user_id`.
-
-Refusals, as `{"error":{"code":"…","message":"…"}}`: `401` your app token was not accepted (or your app is not registered for sign-in); `400` the body is not valid; `429` more than 60 calls a minute for your app, or 120 from one address; `409` or `503` sign-in is not available right now, try later.
-
-## Hosted sign-in page
-
-For apps that want us to sign the user in with a code sent to their email, so your app never handles a password or the code.
-
-1. Send the user's browser to `GET /v1/outside/sign-in` on the sign-in base address, with `app_id`, `return_to` (a registered address) and `state` (your own value, 1–512 characters).
-2. The browser returns to `return_to` with `code` and `state` added. Check that `state` is the one you sent.
-3. Within 120 seconds your server calls `POST /v1/outside/token` with your app token and body `{"code":"…"}`. A code works once. `200` returns the same four fields as vouch (`person_token`, `expires_at`, `global_user_id`, `actor_anchor_id`).
 
 =====  hub.md  =====
 
@@ -698,6 +699,67 @@ Accepted spellings that mean a registered role (stored as sent, never renamed): 
 
 An unregistered word is stored exactly as you sent it and flagged for us to review. It is not refused, not renamed and not given a prefix. A registered word sent on the wrong edge type is also stored and flagged. Do not invent a second word for a meaning that already has one above. The flag is on our side: you do not read it back.
 
+=====  search.md  =====
+
+# Search
+
+`POST /v1/search/vector` on the graph base address (the base address comes with your key), with `Authorization: Bearer <app token>` (audience `platform`, [App keys](app-keys.md)).
+
+## Who may call it
+
+Your app token alone. No person is needed and no `x-platform-person` header: with no person, the search reads the **public graph only** — public records and the public items enrichment brought in. Nobody's own network, contacts or private items are in the answer.
+
+## Request
+
+```json
+{ "query": "food pantry", "limit": 10,
+  "near": { "zip": "00000", "radius_km": 25 } }
+```
+
+- `query` (required): the words to search for, up to 200 characters. Plain text, matched on meaning and on names; never a query language.
+- `limit`: 1 to 20, default 10.
+- `near`: optional. Put what is around a point first. Exactly one of `zip` (a US ZIP code), `place_id` (the ID of a place the graph holds), or `lat` and `lng` together — always with `radius_km`, above 0 and up to 200.
+
+## What comes back
+
+```json
+{ "results": [
+    { "lens": "vector", "scope": "public", "id": "org_000000", "type": "Organization",
+      "label": "Example Pantry", "kind": "food_pantry", "score": 0.82,
+      "properties": { "name": "Example Pantry", "summary": "…", "source_url": "https://example.org" },
+      "via": null, "path": null } ],
+  "next_cursor": null }
+```
+
+Every field of a result:
+
+- `lens`: `vector` when the meaning matched, `keyword` when the name matched.
+- `scope`: always `public` on a call with no person.
+- `id`: the item's ID.
+- `type`: `Organization`, `Place`, `Thing`, `Event`, `Concept` or `Person`.
+- `label`: a name for the item.
+- `kind`: its own sub-kind, or `null`.
+- `score`: how close the match is — similarity from 0 to 1 for a `vector` match, 1 divided by its rank for a `keyword` match.
+- `properties`: the item's own public values, only the ones it holds: `name`, `display_name`, `short_title`, `summary`, `description`, `aliases`, `context`, `kind`, `date`, `starts_at`, `source_url`, `image_url`, `image_source_url`, and `data_license` and `data_sources` where a licence requires attribution.
+- `via`: always `null` on a call with no person.
+- `path`: always `null`.
+
+`next_cursor` carries a value when more matches were found than your `limit`, and is `null` when there were no more. This call is not paged.
+
+## Refusals
+
+Bodies are `{"error":{"code":"…","message":"…"}}`.
+
+| Status | `error.code` | Meaning |
+|---|---|---|
+| 400 | `invalid_request` | The body is not valid; the message names what is wrong |
+| 400 | `unknown_zip` | `near.zip` is not a ZIP code the lookup holds |
+| 400 | `place_has_no_coordinates` | `near.place_id` names a place with no coordinates |
+| 401 | | The app token was not accepted |
+| 403 | `route_closed_to_app` | This search is not open to your app |
+| 404 | `not_found` | `near.place_id` names a place the graph does not hold or may not show |
+| 503 | `embeddings_unavailable` | The meaning index is not available right now; try again shortly |
+
 =====  data.md  =====
 
 # Data rules
@@ -734,6 +796,7 @@ Generated from the API descriptions in this folder (`openapi.json` holds them as
 | Graph reads | GET | `/v1/app-people/me` | Reads this person's handle in your app: the opaque id your app uses for them in people lists. | open |
 | Graph reads | POST | `/v1/search/mine` | Searches what this person did in your app and answers only their own items. | open |
 | Graph reads | POST | `/v1/people/connected` | Asks how this person is connected to someone you name. Each answer is an opaque handle for your app only, never a platform id, anchor, name or email. It answers only from what people have chosen to share with your app, so the list can be empty. | not-yet-open |
+| Graph reads | POST | `/v1/search/vector` | Searches the public graph for what your words mean and what they name, and answers the matches. Your app token alone is enough: no person is needed, and the answer holds public records only. | open |
 | Sign-in | POST | `/v1/outside/vouch` | Your server vouches for a user it signed in | open |
 | Sign-in | GET | `/v1/outside/sign-in` | Hosted sign-in page; send the user's browser here | open |
 | Sign-in | POST | `/v1/outside/token` | Exchange the sign-in code, from your server | open |

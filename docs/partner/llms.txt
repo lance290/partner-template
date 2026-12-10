@@ -1,5 +1,7 @@
 # Platform developer documentation
 
+**Sign-in: bring your own, or use ours.** Bring your own (Stytch, Clerk, Auth0, Google, or your own): your server makes one call, and we never ask for your users' passwords. No sign-in of your own: use ours, a code we email your user. Snippets: [Your users' platform IDs](sign-in.md).
+
 Integration reference for an app using its own key. Keys are issued by us after review.
 
 Two things you need before anything works: a **registration**, because without it you have no keys and no call here can be made (see [App keys](app-keys.md)); and, to let a user connect their Google account, a **public `https://` return address** in your app that is registered with us, because the user is sent back to it ([ConnectionFinder](connect.md)). A local address does not work for connecting.

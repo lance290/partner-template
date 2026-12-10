@@ -2,7 +2,7 @@
 
 > **Start here:** you reach the network from your own code, or with plain `curl`, using your app id and your private key and nothing else. Do steps 1 and 2 (make your key, open the "Register my app" issue), wait until we tell you on your issue that your key is registered, then do step 3 (a short script) or step 4 (curl). A hosted example app, with a page for every call, runs at https://outside-template-production.up.railway.app: open it to see each call and its answer.
 
-This repo holds `network.mjs` (a small client, no dependencies, Node 20.6 or later), `example.mjs` and the platform's developer docs (`docs/partner/`, start at `docs/partner/llms.txt`). It is private and shared with you by invitation. Follow this page in order; each step says what you should see.
+This repo holds `network.mjs` (a small client, no dependencies, Node 20.6 or later), `example.mjs` and the platform's developer docs (`docs/partner/`, start at `docs/partner/llms.txt`). Follow this page in order; each step says what you should see.
 
 Words used below: an **act** is one thing your user did, which your server sends to the platform; the **hub** receives acts; the **graph** is where you read them back; **sign-in** gives your user a platform ID and a **person token**, which you send on every later call; **issuer** and **audience** are two values we give you that your calls must carry; **ConnectionFinder** is the service that connects a user's Google account.
 
@@ -12,9 +12,9 @@ Two ways in, and only two: the **hub** (your app sends what its users did) and t
 
 | Works today | Not open yet |
 |---|---|
-| Sign-in: your server vouches for its user and gets a platform ID and a person token | Card linking (Plaid): described in `docs/partner/cards.md`, but not open to outside apps |
+| Sign-in: bring your own (your server vouches for its user), or use our hosted page (an emailed code) | Card linking (Plaid): described in `docs/partner/cards.md`, but not open to outside apps |
 | Send an act to the hub | The consent screen and the brands read |
-| Read your act back from the graph | Our hosted sign-in page |
+| Read your act back from the graph | |
 | Connect a Google account, see who the user knows, disconnect | |
 
 **Connecting takes time, and an empty list during it is not a failure.** Your first contacts appear within a minute or so; connections read from your mail start showing within an hour, sometimes up to half a day; bringing in a full mailbox takes from a few hours to several days, depending on how much mail there is. Until your app is on ConnectionFinder's app list, only your own mailbox can be connected.

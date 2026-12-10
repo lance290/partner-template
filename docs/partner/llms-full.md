@@ -1,5 +1,7 @@
 # Platform developer documentation
 
+**Sign-in: bring your own, or use ours.** Bring your own (Stytch, Clerk, Auth0, Google, or your own): your server makes one call, and we never ask for your users' passwords. No sign-in of your own: use ours, a code we email your user. Snippets: [Your users' platform IDs](sign-in.md).
+
 Integration reference for an app using its own key. Keys are issued by us after review.
 
 Two things you need before anything works: a **registration**, because without it you have no keys and no call here can be made (see [App keys](app-keys.md)); and, to let a user connect their Google account, a **public `https://` return address** in your app that is registered with us, because the user is sent back to it ([ConnectionFinder](connect.md)). A local address does not work for connecting.
@@ -200,6 +202,74 @@ After a `500`: status is safe to repeat. A repeated start is safe too and gives 
 =====  sign-in.md  =====
 
 # Your users' platform IDs
+
+## Sign-in: bring your own, or use ours
+
+- **Bring your own** (Stytch, Clerk, Auth0, Google, or your own): after your sign-in, your server makes one call. We never ask for your users' passwords.
+- **No sign-in of your own? Use ours:** we email your user a code.
+
+## Bring your own: one call
+
+Once, in your project (Node 20.6 or later). `APP_ID` and `APP_PRIVATE_KEY` come from [registering your app](app-keys.md); calls answer `401` until we tell you your key is switched on.
+
+```sh
+curl -O https://raw.githubusercontent.com/lance290/partner-template/main/network.mjs
+```
+
+Put `APP_ID` and `APP_PRIVATE_KEY` in your `.env`. `network.mjs` signs the app token for you. Then, in a route where your user is signed in, take the snippet for your provider. `network.signIn` makes the call, `POST /v1/outside/vouch`, and returns the person.
+
+### Stytch
+
+```js
+import { createOutsideApp } from './network.mjs';
+const network = createOutsideApp({ appId: process.env.APP_ID, privateKey: process.env.APP_PRIVATE_KEY });
+
+// In your route. `stytch` is the Stytch client you already have.
+const { session } = await stytch.sessions.authenticate({ session_token: req.cookies.stytch_session });
+const person = await network.signIn(session.user_id);
+```
+
+### Clerk
+
+```js
+import { createOutsideApp } from './network.mjs';
+import { getAuth } from '@clerk/express';
+const network = createOutsideApp({ appId: process.env.APP_ID, privateKey: process.env.APP_PRIVATE_KEY });
+
+// In your route, behind the clerkMiddleware() you already use.
+const { userId } = getAuth(req);
+if (!userId) return res.sendStatus(401);
+const person = await network.signIn(userId);
+```
+
+### Auth0
+
+```js
+import { createOutsideApp } from './network.mjs';
+const network = createOutsideApp({ appId: process.env.APP_ID, privateKey: process.env.APP_PRIVATE_KEY });
+
+// In your route, behind express-openid-connect's requiresAuth().
+const person = await network.signIn(req.oidc.user.sub);
+```
+
+### Google
+
+```js
+import { createOutsideApp } from './network.mjs';
+const network = createOutsideApp({ appId: process.env.APP_ID, privateKey: process.env.APP_PRIVATE_KEY });
+
+// In your route. `google` is your google-auth-library OAuth2Client and `googleClientId` its client id.
+const ticket = await google.verifyIdToken({ idToken: req.body.credential, audience: googleClientId });
+const person = await network.signIn(ticket.getPayload().sub);
+```
+
+### Anything else
+
+Check your own session, then `await network.signIn(yourUserId)`.
+
+## Use ours: the hosted sign-in page
+
+Send the user to `GET /v1/outside/sign-in` and exchange the code they come back with: the steps are under [Hosted sign-in page](sign-in.md). The "Sign in" button on the [hosted example](https://outside-template-production.up.railway.app) does exactly this.
 
 ## Your server signs the user in (open)
 

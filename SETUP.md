@@ -15,9 +15,9 @@ Two ways in, and only two: the **hub** (your app sends what its users did) and t
 | Sign-in: bring your own (your server vouches for its user), or use our hosted page (an emailed code) | Card linking (Plaid): described in `docs/partner/cards.md`, but not open to outside apps |
 | Send an act to the hub | The consent screen and the brands read |
 | Read your act back from the graph | |
-| Connect a Google account and disconnect it (your app gets nothing drawn from it) | |
+| Connect a Google account, see who the user knows, disconnect | |
 
-**What your app gets from a connected Google account: nothing drawn from it.** No contacts, no meetings, no strengths and no one the user knows from their mail or calendar, now or later. That network stays the user's, in GoDo's own apps. Your app gets what its own users do through your app, and public data. Until your app is on ConnectionFinder's app list, only your own mailbox can be connected.
+**Connecting takes time, and an empty list during it is not a failure.** Your first contacts appear within a minute or so; connections read from your mail start showing within an hour, sometimes up to half a day; bringing in a full mailbox takes from a few hours to several days, depending on how much mail there is. Until your app is on ConnectionFinder's app list, only your own mailbox can be connected.
 
 ## 1. Make your key
 

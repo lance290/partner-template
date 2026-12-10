@@ -25,10 +25,25 @@ A user the graph does not hold yet answers `404`. A new user appears a short whi
 
 ## Who the user knows
 
-An outside app is not given the people read from a user's connected Google account: see [ConnectionFinder](connect.md). What you can ask:
+`GET /v1/neighborhood?types=person&order=recent&limit=50`
 
-- `GET /v1/app-people/co-members`: the people who share a group with this person in your app, as handles valid in your app only.
-- `POST /v1/people/connected`: how this person is connected to someone you name, answered only from what people have chosen to share with your app, so the list can be empty.
+People appear here after the user has [connected their account](connect.md) and it has been read. That is not instant and there is no deadline: see [After a connect](connect.md) for the measured times. Until people appear, expect an empty list or `404`; neither means something failed. Today the list holds people the user has exchanged mail with, and people who were in the user's meetings; each row says which in `last_interaction_via`. New mail is synced about every 5 minutes, but people are worked out by a separate pass about every 30 minutes, and a mail contact needs mail in both directions, so the list can stay empty. A person can appear more than once, when they reached the user through more than one address or calendar. A contact the network already knows through another app may be missing from this list for now. See [After a connect](connect.md).
+
+```json
+{
+  "center": { "id": "…", "type": "Person" },
+  "nodes": [ { "id": "…", "type": "Person", "label": "…", "email": null,
+               "last_interaction_at": "2026-12-01T12:00:00.000Z", "last_interaction_via": "email" } ],
+  "edges": [ { "from": "…", "to": "…", "type": "KNOWS", "weight": 0.4, "evidence_refs": [] } ]
+}
+```
+
+The reason to show for each person:
+
+- `last_interaction_at` and `last_interaction_via`: when the user last exchanged mail with them, and how. `last_interaction_via` is `email` or `meeting`, or absent.
+- `weight` on the `KNOWS` or `AFFILIATED` edge between `center.id` and that person: the platform's strength figure. Show it as returned; its scale is not part of this contract. A person known only through a meeting (`last_interaction_via` is `meeting`) comes with no `KNOWS` or `AFFILIATED` edge, so no `weight`: that is not a missing figure, meetings carry no strength. The trial app says "Met in a meeting; meetings carry no strength." for them, and "No strength given." only for anyone else without a `weight`.
+
+Any of these can be absent; say so instead of filling one in. People come most recent first. Email addresses are never returned: `email` is always `null`, and a person with no name has their ID as `label`.
 
 ## Parameters
 

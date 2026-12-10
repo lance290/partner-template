@@ -14,7 +14,7 @@ Two things you need before anything works: a **registration**, because without i
 3b. Receive your own events at your server, signed: [Events](events.md).
 4. Read it back from the graph: [Graph reads](reads.md), "Read what the user did".
 5. Let the user connect their Google account: [ConnectionFinder](connect.md).
-6. Show who they share a group with in your app: [Graph reads](reads.md), "Who the user knows". Nothing from their Google account is given to your app.
+6. Show the user who they know, and why: [Graph reads](reads.md), "Who the user knows".
 7. Let the user disconnect: [ConnectionFinder](connect.md), "Disconnect".
 8. Let the user link a card: [Link a card](cards.md). **Not open yet.**
 
@@ -24,8 +24,8 @@ There are two doors into the platform, and only two: the hub, where your app sen
 
 Two ways in, and only two: the hub (your app sends what its users did) and the SDK services (sign users in, connect a Google account, read the graph; not a package to install).
 
-- **Open:** your server signs its user in (a platform ID and a person token come back); send an act; read it back from the graph; connect a user's Google account and disconnect it (your app gets nothing drawn from it); list who shares a group with the user in your app.
-- **A connected Google account gives your app nothing drawn from it:** no contacts, no one the user knows from mail. That network stays in GoDo's own apps. Details: [ConnectionFinder](connect.md).
+- **Open:** your server signs its user in (a platform ID and a person token come back); send an act; read it back from the graph; connect a user's Google account and disconnect it; read who the user knows.
+- **Connecting takes time, and that is not a failure:** your first contacts appear within a minute or so; connections read from mail start showing within an hour, sometimes up to half a day; the full mailbox takes from a few hours to several days. Details: [ConnectionFinder](connect.md).
 - **Not open yet:** card linking (Plaid), the consent screen and the brands read. See [Coming](coming.md).
 
 ## Pages
@@ -36,7 +36,7 @@ Two ways in, and only two: the hub (your app sends what its users did) and the S
 - [Events](events.md): what you may send, subscribe, receive the signed webhook, replay.
 - [Edge types and roles](roles.md): every registered role, generated from the platform's registry.
 - [ConnectionFinder](connect.md): connect, check and disconnect a user's Google account.
-- [Graph reads](reads.md): read what the user did and who shares a group with them in your app.
+- [Graph reads](reads.md): read what the user did and who the user knows.
 - [Link a card](cards.md): send the user to link a card (not open yet).
 - [Data rules](data.md): what may be done with a user's data.
 - [Coming](coming.md): not yet open (the consent screen, the brands read).

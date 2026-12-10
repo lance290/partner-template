@@ -1,7 +1,5 @@
 # ConnectionFinder: connect a user's Google account
 
-**What your app gets from a connected Google account: nothing drawn from it.** No contacts, no meetings, no strengths and no one the user knows from their mail or calendar, now or later. That network stays the user's, in GoDo's own apps. Your app gets what its own users do through your app, and public data.
-
 Paths are on the ConnectionFinder base address, which comes with your key. The access is read only. Every call below is made by your server, for a user: send `Authorization: Bearer <app token>` (audience `platform`, see [App keys](app-keys.md)), `x-platform-person: <person_token>`, and `Content-Type: application/json` on a `POST`. Your return address must be registered with us.
 
 ## Start
@@ -47,9 +45,31 @@ The user comes back to your `return_to`, with its query string and fragment remo
 
 ## After a connect
 
-Being connected is immediate: status says `connected`. The mailbox is then read for the user's own use in GoDo's apps; `last_synced_at` is set after the first pass. Nothing from it appears in any answer your app gets, so do not show a waiting state or promise people.
+**Being connected is immediate. The people are not.** The connection is recorded straight away; the people follow (see "How long to expect" below).
 
-Tell the user, before they connect, what it does: it builds their network in GoDo's apps, and your app is not given any of it.
+At first, expect this and treat it as normal:
+
+- status says `connected`, and `last_synced_at` may still be `null`;
+- the [graph read of who the user knows](reads.md) returns no people, or `404`.
+
+**An empty list at this stage is not a failure.** Two separate jobs matter here. The mailbox sync looks for new mail about every 5 minutes (the service's default setting). The relationship pass, which turns mail into people, is scheduled about every 30 minutes, and a new pass does not start while the last is still running. So the first people can appear only after a relationship pass following the connect, and new people after later passes. There is no deadline; the measured times are below. `last_synced_at` being set does not by itself mean the list is ready.
+
+**How long to expect.** Your first contacts appear within a minute or so; connections read from your mail start showing within an hour, sometimes up to half a day. Bringing in your full mailbox takes from a few hours to several days, depending on how much mail you have. These are measurements from 14 first Google-account connects, not a promise.
+
+`last_synced_at` is set after the first contacts pass, so it does not mean the mailbox is fully loaded. Do not show it as finished.
+
+### Who appears
+
+Today that is people the user has exchanged mail with, and people who were in the user's meetings. A person can appear more than once, when they reached the user through more than one address or calendar.
+
+- A mail contact is someone the user has exchanged mail with in both directions: at least one message from them to the user, and one from the user to them.
+- Contacts judged to be automated senders are left out.
+- A contact the network already knows through another app may be missing from this list for now.
+- Links are between the user and each contact. Links between two contacts are not made.
+
+An account whose mail only goes one way yields no mail contacts, however long you wait. So an empty list can be the final answer: say that no one is shown yet, and do not promise results.
+
+Tell the user they are connected and that results are not ready yet. Check status and read again later (for example when they next open the page), not in a tight loop: both count toward your request limits.
 
 ## Disconnect
 

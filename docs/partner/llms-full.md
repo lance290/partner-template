@@ -14,7 +14,7 @@ Two things you need before anything works: a **registration**, because without i
 3b. Receive your own events at your server, signed: [Events](events.md).
 4. Read it back from the graph: [Graph reads](reads.md), "Read what the user did".
 5. Let the user connect their Google account: [ConnectionFinder](connect.md).
-6. Show the user who they know, and why: [Graph reads](reads.md), "Who the user knows".
+6. Show who they share a group with in your app: [Graph reads](reads.md), "Who the user knows". Nothing from their Google account is given to your app.
 7. Let the user disconnect: [ConnectionFinder](connect.md), "Disconnect".
 8. Let the user link a card: [Link a card](cards.md). **Not open yet.**
 
@@ -24,8 +24,8 @@ There are two doors into the platform, and only two: the hub, where your app sen
 
 Two ways in, and only two: the hub (your app sends what its users did) and the SDK services (sign users in, connect a Google account, read the graph; not a package to install).
 
-- **Open:** your server signs its user in (a platform ID and a person token come back); send an act; read it back from the graph; connect a user's Google account and disconnect it; read who the user knows.
-- **Connecting takes time, and that is not a failure:** your first contacts appear within a minute or so; connections read from mail start showing within an hour, sometimes up to half a day; the full mailbox takes from a few hours to several days. Details: [ConnectionFinder](connect.md).
+- **Open:** your server signs its user in (a platform ID and a person token come back); send an act; read it back from the graph; connect a user's Google account and disconnect it (your app gets nothing drawn from it); list who shares a group with the user in your app.
+- **A connected Google account gives your app nothing drawn from it:** no contacts, no one the user knows from mail. That network stays in GoDo's own apps. Details: [ConnectionFinder](connect.md).
 - **Not open yet:** card linking (Plaid), the consent screen and the brands read. See [Coming](coming.md).
 
 ## Pages
@@ -36,7 +36,7 @@ Two ways in, and only two: the hub (your app sends what its users did) and the S
 - [Events](events.md): what you may send, subscribe, receive the signed webhook, replay.
 - [Edge types and roles](roles.md): every registered role, generated from the platform's registry.
 - [ConnectionFinder](connect.md): connect, check and disconnect a user's Google account.
-- [Graph reads](reads.md): read what the user did and who the user knows.
+- [Graph reads](reads.md): read what the user did and who shares a group with them in your app.
 - [Link a card](cards.md): send the user to link a card (not open yet).
 - [Data rules](data.md): what may be done with a user's data.
 - [Coming](coming.md): not yet open (the consent screen, the brands read).
@@ -99,6 +99,8 @@ A `429` means wait and try again; honour `Retry-After` when it is present. Limit
 
 # ConnectionFinder: connect a user's Google account
 
+**What your app gets from a connected Google account: nothing drawn from it.** No contacts, no meetings, no strengths and no one the user knows from their mail or calendar, now or later. That network stays the user's, in GoDo's own apps. Your app gets what its own users do through your app, and public data.
+
 Paths are on the ConnectionFinder base address, which comes with your key. The access is read only. Every call below is made by your server, for a user: send `Authorization: Bearer <app token>` (audience `platform`, see [App keys](app-keys.md)), `x-platform-person: <person_token>`, and `Content-Type: application/json` on a `POST`. Your return address must be registered with us.
 
 ## Start
@@ -144,31 +146,9 @@ The user comes back to your `return_to`, with its query string and fragment remo
 
 ## After a connect
 
-**Being connected is immediate. The people are not.** The connection is recorded straight away; the people follow (see "How long to expect" below).
+Being connected is immediate: status says `connected`. The mailbox is then read for the user's own use in GoDo's apps; `last_synced_at` is set after the first pass. Nothing from it appears in any answer your app gets, so do not show a waiting state or promise people.
 
-At first, expect this and treat it as normal:
-
-- status says `connected`, and `last_synced_at` may still be `null`;
-- the [graph read of who the user knows](reads.md) returns no people, or `404`.
-
-**An empty list at this stage is not a failure.** Two separate jobs matter here. The mailbox sync looks for new mail about every 5 minutes (the service's default setting). The relationship pass, which turns mail into people, is scheduled about every 30 minutes, and a new pass does not start while the last is still running. So the first people can appear only after a relationship pass following the connect, and new people after later passes. There is no deadline; the measured times are below. `last_synced_at` being set does not by itself mean the list is ready.
-
-**How long to expect.** Your first contacts appear within a minute or so; connections read from your mail start showing within an hour, sometimes up to half a day. Bringing in your full mailbox takes from a few hours to several days, depending on how much mail you have. These are measurements from 14 first Google-account connects, not a promise.
-
-`last_synced_at` is set after the first contacts pass, so it does not mean the mailbox is fully loaded. Do not show it as finished.
-
-### Who appears
-
-Today that is people the user has exchanged mail with, and people who were in the user's meetings. A person can appear more than once, when they reached the user through more than one address or calendar.
-
-- A mail contact is someone the user has exchanged mail with in both directions: at least one message from them to the user, and one from the user to them.
-- Contacts judged to be automated senders are left out.
-- A contact the network already knows through another app may be missing from this list for now.
-- Links are between the user and each contact. Links between two contacts are not made.
-
-An account whose mail only goes one way yields no mail contacts, however long you wait. So an empty list can be the final answer: say that no one is shown yet, and do not promise results.
-
-Tell the user they are connected and that results are not ready yet. Check status and read again later (for example when they next open the page), not in a tight loop: both count toward your request limits.
+Tell the user, before they connect, what it does: it builds their network in GoDo's apps, and your app is not given any of it.
 
 ## Disconnect
 
@@ -553,25 +533,10 @@ A user the graph does not hold yet answers `404`. A new user appears a short whi
 
 ## Who the user knows
 
-`GET /v1/neighborhood?types=person&order=recent&limit=50`
+An outside app is not given the people read from a user's connected Google account: see [ConnectionFinder](connect.md). What you can ask:
 
-People appear here after the user has [connected their account](connect.md) and it has been read. That is not instant and there is no deadline: see [After a connect](connect.md) for the measured times. Until people appear, expect an empty list or `404`; neither means something failed. Today the list holds people the user has exchanged mail with, and people who were in the user's meetings; each row says which in `last_interaction_via`. New mail is synced about every 5 minutes, but people are worked out by a separate pass about every 30 minutes, and a mail contact needs mail in both directions, so the list can stay empty. A person can appear more than once, when they reached the user through more than one address or calendar. A contact the network already knows through another app may be missing from this list for now. See [After a connect](connect.md).
-
-```json
-{
-  "center": { "id": "…", "type": "Person" },
-  "nodes": [ { "id": "…", "type": "Person", "label": "…", "email": null,
-               "last_interaction_at": "2026-12-01T12:00:00.000Z", "last_interaction_via": "email" } ],
-  "edges": [ { "from": "…", "to": "…", "type": "KNOWS", "weight": 0.4, "evidence_refs": [] } ]
-}
-```
-
-The reason to show for each person:
-
-- `last_interaction_at` and `last_interaction_via`: when the user last exchanged mail with them, and how. `last_interaction_via` is `email` or `meeting`, or absent.
-- `weight` on the `KNOWS` or `AFFILIATED` edge between `center.id` and that person: the platform's strength figure. Show it as returned; its scale is not part of this contract. A person known only through a meeting (`last_interaction_via` is `meeting`) comes with no `KNOWS` or `AFFILIATED` edge, so no `weight`: that is not a missing figure, meetings carry no strength. The trial app says "Met in a meeting; meetings carry no strength." for them, and "No strength given." only for anyone else without a `weight`.
-
-Any of these can be absent; say so instead of filling one in. People come most recent first. Email addresses are never returned: `email` is always `null`, and a person with no name has their ID as `label`.
+- `GET /v1/app-people/co-members`: the people who share a group with this person in your app, as handles valid in your app only.
+- `POST /v1/people/connected`: how this person is connected to someone you name, answered only from what people have chosen to share with your app, so the list can be empty.
 
 ## Parameters
 
